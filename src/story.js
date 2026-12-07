@@ -12,7 +12,7 @@ const rules={
  mission:[/\b(what (do you|should i|is happening|happened|is going on|do you need)|why (me|this number)|how can i help|what can i do|what's the plan|what is the problem)\b/],
  chime:[/\b(chime|what is the signal|what's the signal|signal mean|what does it mean)\b/],
  location:[/\b(where (are you|is it|is the|should)|which city|what city)\b/],
- advice:[/\b(what (would you|do you) (recommend|think|choose)|which is better|what should (we|i) (do|choose)|you decide|your choice)\b/],
+ advice:[/\b(what (would you|do you) (recommend|think|choose)|which is better|what should (we|i) (do|choose)|what would you do|what would you choose|you decide|your choice)\b/],
  repeat:[/\b(repeat|again|say that again|what did you say|didn't hear|couldn't hear|pardon)\b/],
  archive:[/\b(archive|archives|library|record|records|documents|files|paperwork)\b/],
  tower:[/\b(radio tower|tower|antenna|transmitter|radio station)\b/],
@@ -48,7 +48,7 @@ function lead(next,text){next.stage=STATES.TRUST;return text+" "+contextQuestion
 function archiveScene(next){next.stage=STATES.ARCHIVE;next.choices.push("archive");next.focus="archive";return "I'm in the archive. There's a sealed report marked CHIME. It says the power failure was deliberate. Someone signed it, then scratched out the name. "+contextQuestion(next,"archive");}
 function towerScene(next){next.stage=STATES.TOWER;next.choices.push("tower");next.focus="tower";return "I'm at the tower. There's static everywhere. Wait, I can hear one word: CHIME. It repeats every seven seconds. I could transmit a warning, or trace the source. Which?";}
 function ending(next,key,choice,line){next.stage=STATES.RESOLVED;next.ending=key;next.choices.push(choice);next.focus="";return line;}
-function ask(next,tag){const n=next.repeat;return contextQuestion(next,tag)+(n>=2?" You can ask me questions first if you'd rather.":"");}
+function ask(next,tag){const n=(next.repeat||0)+(next.lastIntent==="clarify"?1:0);const a=promptOptions[tag]||promptOptions.trust;const prompt=a[Math.min(n,a.length-1)];return prompt+(n>=2?" You can ask me questions first if you'd rather.":"");}
 export function advanceStory(story,utterance){
  const t=clean(utterance),next={...story,clues:[...(story.clues||[])],choices:[...(story.choices||[])],history:[...(story.history||[])],turns:(story.turns||0)+1,updatedAt:Date.now()};
  const respond=(line,intent="unknown",prompt=next.stage)=>{if(next.lastIntent===intent&&intent!=="choice")next.repeat=(next.repeat||0)+1;else next.repeat=0;next.lastIntent=intent;next.lastResponse=line;next.lastPrompt=prompt;next.history.push({role:"caller",text:String(utterance||"").slice(0,350)},{role:"mara",text:line});next.history=next.history.slice(-12);return {story:next,response:line,intent};};
