@@ -42,7 +42,7 @@ async function request(url,init,limit,parentSignal,fetcher){
 }
 export async function generateDialogue({
  input,canonical,story,signal,geminiKey,groqKey,
- geminiModel="gemini-2.5-flash",groqModel="llama-3.3-70b-versatile",
+ geminiModel="gemini-2.5-flash-lite",groqModel="openai/gpt-oss-120b",
  fetcher=fetch,geminiTimeoutMs=2200,groqTimeoutMs=1700,log=console
 }){
  const system=systemPrompt(canonical,story);
@@ -56,7 +56,7 @@ export async function generateDialogue({
    const data=await request(GEMINI_URL+encodeURIComponent(geminiModel)+":generateContent",
     {method:"POST",headers:{"x-goog-api-key":geminiKey,"content-type":"application/json"},body:JSON.stringify({
       systemInstruction:{parts:[{text:system}]},contents,
-      generationConfig:{temperature:0.5,maxOutputTokens:175}
+      generationConfig:{temperature:0.5,maxOutputTokens:175,thinkingConfig:{thinkingBudget:0}}
     })},geminiTimeoutMs,signal,fetcher);
    const text=sanitize((data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join(" "));
    if(!valid(text))throw new Error("Invalid Gemini response");

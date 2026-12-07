@@ -29,8 +29,8 @@ async function naturalize(input,canonical,story,signal){
    input,canonical,story,signal,
    geminiKey:process.env.GEMINI_API_KEY,
    groqKey:process.env.GROQ_API_KEY,
-   geminiModel:process.env.GEMINI_MODEL||"gemini-2.5-flash",
-   groqModel:process.env.GROQ_MODEL||"llama-3.3-70b-versatile"
+   geminiModel:process.env.GEMINI_MODEL||"gemini-2.5-flash-lite",
+   groqModel:process.env.GROQ_MODEL||"openai/gpt-oss-120b"
  });
  console.info("Dialogue provider:",result.provider);
  return result.text;

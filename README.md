@@ -20,7 +20,7 @@ node --env-file=.env src/server.js
 npm test
 ```
 
-A public HTTPS host or tunnel is required for Twilio. Configure the Twilio number's incoming Voice webhook as POST `https://your-domain/voice`. It will return TwiML connecting Conversation Relay to `wss://your-domain/relay`. Set the account's Auth Token, never a publicly committed key. Conversation Relay requires an upgraded Twilio account. Set `GEMINI_API_KEY` (primary) and `GROQ_API_KEY` (backup) in Render environment variables to enable conversational responses. Default models are `gemini-2.5-flash` and `llama-3.3-70b-versatile`, configurable with `GEMINI_MODEL` and `GROQ_MODEL`. Never commit keys to the repository. Without either key, Mara uses the deterministic story dialogue. Gemini receives a 2.2-second deadline and Groq a 1.7-second deadline, then the app uses its canonical scripted response. Story choices remain deterministic.
+A public HTTPS host or tunnel is required for Twilio. Configure the Twilio number's incoming Voice webhook as POST `https://your-domain/voice`. It will return TwiML connecting Conversation Relay to `wss://your-domain/relay`. Set the account's Auth Token, never a publicly committed key. Conversation Relay requires an upgraded Twilio account. Set `GEMINI_API_KEY` (primary) and `GROQ_API_KEY` (backup) in Render environment variables to enable conversational responses. Default models are `gemini-2.5-flash-lite` and `openai/gpt-oss-120b`, configurable with `GEMINI_MODEL` and `GROQ_MODEL`. Never commit keys to the repository. Without either key, Mara uses the deterministic story dialogue. Gemini receives a 2.2-second deadline and Groq a 1.7-second deadline, then the app uses its canonical scripted response. Story choices remain deterministic.
 
 ## Architecture
 
