@@ -22,3 +22,5 @@ test("follows caller end request",()=>assert.match(play("goodbye").response,/tha
 test("memory retains history",()=>{const r=play("yes","radio tower");assert.equal(r.story.history.length,4);assert.match(recallGreeting(r.story),/remember/i)});
 test("phone anonymization",()=>assert.equal(anonymizePhone("+12025550123","secret"),anonymizePhone("+12025550123","secret")));
 test("ElevenLabs voice configured",()=>assert.match(callXml("https://example.com"),/ttsProvider="ElevenLabs"/));
+
+test("semantic turn detection enabled",()=>{const xml=callXml("https://example.com");assert.match(xml,/turnDetection="true"/);assert.match(xml,/speechTimeout="1100"/);});
