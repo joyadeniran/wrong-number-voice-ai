@@ -1,0 +1,5 @@
+import crypto from "node:crypto";
+export const xmlEscape=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+export function callXml(publicBase){const url=new URL(publicBase);if(url.protocol!=="https:")throw Error("PUBLIC_BASE_URL must use https");url.protocol="wss:";url.pathname="/relay";url.search="";return '<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay url="'+xmlEscape(url.toString())+'" language="en-US" interruptible="speech" reportInputDuringAgentSpeech="speech" /></Connect></Response>';}
+export const anonymizePhone=(phone,secret)=>crypto.createHmac("sha256",secret).update(phone).digest("hex").slice(0,20);
+export function verifyTwilioSignature(fullUrl,body,signature,token){if(!token||!signature)return false;const signed=fullUrl+Object.keys(body).sort().map(k=>k+body[k]).join("");const expected=crypto.createHmac("sha1",token).update(signed).digest("base64");const a=Buffer.from(expected),b=Buffer.from(signature);return a.length===b.length&&crypto.timingSafeEqual(a,b);}
