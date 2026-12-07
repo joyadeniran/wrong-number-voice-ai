@@ -50,7 +50,7 @@ async function speak(text){
  try{
   await unlockAudio();
   const result=await api("audio/speak","POST",{text},"json");
-  $("voice").textContent=result.provider==="elevenlabs-sarah"?"Sarah · ElevenLabs":result.provider==="groq-hannah"?"Hannah · Groq":"Browser voice";
+  $("voice").textContent=result.provider==="elevenlabs-sarah"?"Sarah · ElevenLabs":result.provider==="gemini-kore"?"Kore · Gemini":result.provider==="groq-hannah"?"Hannah · Groq":"Browser voice";
   if(result.segments?.length){try{await playChunks(result.segments);}catch(e){await browserSpeak(text);}}
   else await browserSpeak(text);
  }catch(e){error("Voice synthesis: "+e.message+". Using browser speech if available.");try{await browserSpeak(text);}catch{}}

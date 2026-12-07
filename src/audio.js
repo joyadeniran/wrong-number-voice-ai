@@ -35,6 +35,34 @@ async function elevenSpeech(text,key,voiceId,fetcher,signal){
  if(!res.ok)throw new Error("ElevenLabs HTTP "+res.status);
  return [{mime:"audio/mpeg",base64:Buffer.from(await res.arrayBuffer()).toString("base64")}];
 }
+function pcmWav(pcm,sampleRate=24000){
+ const wav=Buffer.alloc(44+pcm.length);
+ wav.write("RIFF",0);wav.writeUInt32LE(36+pcm.length,4);wav.write("WAVE",8);
+ wav.write("fmt ",12);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);
+ wav.writeUInt16LE(1,22);wav.writeUInt32LE(sampleRate,24);
+ wav.writeUInt32LE(sampleRate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
+ wav.write("data",36);wav.writeUInt32LE(pcm.length,40);pcm.copy(wav,44);
+ return wav;
+}
+async function geminiSpeech(text,key,fetcher,signal){
+ if(!key)throw new Error("Gemini speech unavailable");
+ const res=await fetcher("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",{
+  method:"POST",signal,headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
+  body:JSON.stringify({
+   contents:[{parts:[{text:"Speak exactly the following dialogue naturally, as a calm but concerned woman. Do not add any words: "+text}]}],
+   generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:"Kore"}}}}
+  })
+ });
+ if(!res.ok)throw new Error("Gemini speech HTTP "+res.status);
+ const data=await res.json();
+ const part=data.candidates?.[0]?.content?.parts?.find(x=>x.inlineData)?.inlineData;
+ if(!part?.data)throw new Error("Gemini returned no voice audio");
+ const raw=Buffer.from(part.data,"base64");
+ const rate=Number(String(part.mimeType||"").match(/rate=(\d+)/)?.[1]||24000);
+ if(raw.length<100)throw new Error("Gemini voice audio was empty");
+ const audio=pcmWav(raw,rate);
+ return [{mime:"audio/wav",base64:audio.toString("base64")}];
+}
 async function groqSpeech(text,key,fetcher,signal){
  if(!key)throw new Error("Groq TTS unavailable");
  const segments=segmentSpeech(text);if(!segments.length)throw Error("Empty speech");
@@ -48,12 +76,16 @@ async function groqSpeech(text,key,fetcher,signal){
  }
  return result;
 }
-export async function speakVoice({text,elevenKey,groqKey,voiceId=VOICE_ID,fetcher=fetch,signal,logger=console}){
+export async function speakVoice({text,elevenKey,geminiKey,groqKey,voiceId=VOICE_ID,fetcher=fetch,signal,logger=console}){
  const phrase=String(text||"").trim();
  if(!phrase||phrase.length>700)throw Object.assign(new Error("Speech must be 1 to 700 characters"),{status:400});
  if(elevenKey){
   try{return {provider:"elevenlabs-sarah",segments:await elevenSpeech(phrase,elevenKey,voiceId,fetcher,signal)};}
   catch(e){logger.warn("ElevenLabs audio fallback:",e.message);}
+ }
+ if(geminiKey){
+  try{return {provider:"gemini-kore",segments:await geminiSpeech(phrase,geminiKey,fetcher,signal)};}
+  catch(e){logger.warn("Gemini speech fallback:",e.message);}
  }
  if(groqKey){
   try{return {provider:"groq-hannah",segments:await groqSpeech(phrase,groqKey,fetcher,signal)};}

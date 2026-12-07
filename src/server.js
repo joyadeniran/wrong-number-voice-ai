@@ -38,7 +38,7 @@ const server=http.createServer(async(req,res)=>{try{
   }
   if(u.pathname==="/api/simulator/audio/speak"&&req.method==="POST"){
    const params=JSON.parse(await readBody(req)||"{}"),started=Date.now();
-   const result=await speakVoice({text:params.text,elevenKey:process.env.ELEVENLABS_API_KEY,
+   const result=await speakVoice({text:params.text,elevenKey:process.env.ELEVENLABS_API_KEY,geminiKey:process.env.GEMINI_API_KEY,
     groqKey:process.env.GROQ_API_KEY,voiceId:process.env.ELEVENLABS_VOICE_ID||"EXAVITQu4vr4xnSDxMaL"});
    return reply(res,200,{...result,latencyMs:Date.now()-started});
   }
