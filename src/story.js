@@ -2,7 +2,7 @@ export const OPENING = "Hello? You answered. I'm Mara. I know this sounds imposs
 export const STATES=Object.freeze({INTRO:"intro",TRUST:"trust",ARCHIVE:"archive",TOWER:"tower",RESOLVED:"resolved"});
 export const createStory=id=>({id,stage:STATES.INTRO,trust:0,clues:[],choices:[],ending:null,turns:0,updatedAt:Date.now(),lastPrompt:""});
 const contains=(s,...phrases)=>phrases.some(p=>new RegExp("\\b"+p.replace(/[.*+?^$()|[\]{}]/g,"\\$&").replace(/\\ /g,"\\s+")+"\\b","i").test(s));
-const disbelief=s=>contains(s,"not from the future","you are lying","you're lying","dont believe","don't believe","i dont believe","i don't believe","prove it","proof","evidence","who are you","dont know you","don't know you","i dont know you","i don't know you","why should i trust","how do i know");
+const disbelief=s=>contains(s,"not from the future","you are lying","you're lying","dont believe","don't believe","i dont believe","i don't believe","prove it","proof","evidence","who are you","dont know you","don't know you","i dont know you","i don't know you","i don't even know you","i dont even know you","why should i trust","how do i know");
 const pause=s=>contains(s,"stop","hang up","goodbye","leave me alone","not interested");
 const archive=s=>contains(s,"archive","archives","library","records","file room","documents");
 const tower=s=>contains(s,"radio tower","tower","antenna","transmitter");
