@@ -2,7 +2,7 @@
 
 An open-source voice-first interactive mystery for the [Twilio Voice AI Hackathon](https://twilio.devpost.com/), Track 2: Voice-First NPC.
 
-A stranger named Mara calls from 2046. Callers make consequential choices, interrupt dialogue and return to a character who remembers the past. Four deterministic endings are implemented. An optional LLM adds natural voice dialogue without changing narrative decisions.
+A stranger named Mara calls from 2046. Callers make consequential choices, interrupt dialogue and return to a character who remembers the past. Four deterministic endings are implemented. Gemini primary and Groq backup add natural dialogue without changing narrative decisions; both require their respective API keys configured on the server.
 
 ## Current status
 
@@ -20,7 +20,7 @@ node --env-file=.env src/server.js
 npm test
 ```
 
-A public HTTPS host or tunnel is required for Twilio. Configure the Twilio number's incoming Voice webhook as POST `https://your-domain/voice`. It will return TwiML connecting Conversation Relay to `wss://your-domain/relay`. Set the account's Auth Token, never a publicly committed key. Conversation Relay requires an upgraded Twilio account. Add `OPENAI_API_KEY` to enable optional dialogue naturalization.
+A public HTTPS host or tunnel is required for Twilio. Configure the Twilio number's incoming Voice webhook as POST `https://your-domain/voice`. It will return TwiML connecting Conversation Relay to `wss://your-domain/relay`. Set the account's Auth Token, never a publicly committed key. Conversation Relay requires an upgraded Twilio account. Set `GEMINI_API_KEY` (primary) and `GROQ_API_KEY` (backup) in Render environment variables to enable conversational responses. Default models are `gemini-2.5-flash` and `llama-3.3-70b-versatile`, configurable with `GEMINI_MODEL` and `GROQ_MODEL`. Never commit keys to the repository. Without either key, Mara uses the deterministic story dialogue. Gemini receives a 2.2-second deadline and Groq a 1.7-second deadline, then the app uses its canonical scripted response. Story choices remain deterministic.
 
 ## Architecture
 
