@@ -6,6 +6,8 @@ import {advanceStory,createStory,recallGreeting} from "./story.js";
 import {initStore,getStory,setStory,listStories,listTranscripts} from "./store.js";
 import {callXml,anonymizePhone,verifyTwilioSignature} from "./voice.js";
 import {generateDialogue} from "./dialogue.js";
+import {createSimulator} from "./simulator.js";
+const simulator=createSimulator();
 const cfg={port:Number(process.env.PORT||3000),base:process.env.PUBLIC_BASE_URL||"",auth:process.env.TWILIO_AUTH_TOKEN||"",hash:process.env.CALLER_HASH_SECRET||"",admin:process.env.ADMIN_TOKEN||"",};
 const active=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:32768});
 const reply=(res,status,body,type="application/json")=>{res.writeHead(status,{"content-type":type,"cache-control":"no-store"});res.end(typeof body==="string"?body:JSON.stringify(body));};
@@ -22,9 +24,29 @@ const server=http.createServer(async(req,res)=>{try{
  }
  if(u.pathname==="/api/sessions"){if(!adminOK(req))return reply(res,401,{error:"Unauthorized"});return reply(res,200,{sessions:listStories(),active:active.size});}
  if(u.pathname==="/api/transcripts"){if(!adminOK(req))return reply(res,401,{error:"Unauthorized"});return reply(res,200,{sessions:listTranscripts()});}
+
+ if(u.pathname.startsWith("/api/simulator/")){
+  if(!adminOK(req))return reply(res,401,{error:"Unauthorized"});
+  if(u.pathname==="/api/simulator/new"&&req.method==="POST"){
+   const payload=JSON.parse(await readBody(req)||"{}");return reply(res,201,{session:simulator.newSession(payload)});
+  }
+  if(u.pathname==="/api/simulator/state"&&req.method==="GET")
+   return reply(res,200,{session:simulator.state(u.searchParams.get("id"))});
+  if(u.pathname==="/api/simulator/list"&&req.method==="GET")
+   return reply(res,200,{sessions:simulator.list()});
+  if(u.pathname==="/api/simulator/turn"&&req.method==="POST"){
+   const payload=JSON.parse(await readBody(req)||"{}");
+   return reply(res,200,await simulator.turn(payload));
+  }
+  return reply(res,404,{error:"Unknown simulator route"});
+ }
+ if(u.pathname==="/simulator"||u.pathname==="/simulator.js"){
+  const name=u.pathname==="/simulator"?"simulator.html":"simulator.js";
+  return reply(res,200,await readFile(path.join(process.cwd(),"public",name),"utf8"),name.endsWith(".html")?"text/html":"text/javascript");
+ }
  if(u.pathname==="/"||u.pathname==="/app.js"){const name=u.pathname==="/"?"index.html":"app.js";return reply(res,200,await readFile(path.join(process.cwd(),"public",name),"utf8"),name==="index.html"?"text/html":"text/javascript");}
  return reply(res,404,{error:"Not found"});
- }catch(e){console.error(e);return reply(res,500,{error:"Internal server error"});}});
+ }catch(e){console.error("HTTP:",e.message);return reply(res,e.status||((e instanceof SyntaxError)?400:500),{error:e.status||e instanceof SyntaxError?e.message:"Internal server error"});}});
 async function naturalize(input,canonical,story,signal){
  const result=await generateDialogue({
    input,canonical,story,signal,
