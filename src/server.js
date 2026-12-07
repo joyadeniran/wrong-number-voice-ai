@@ -3,7 +3,7 @@ import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {WebSocketServer,WebSocket} from "ws";
 import {advanceStory,createStory,recallGreeting} from "./story.js";
-import {initStore,getStory,setStory,listStories} from "./store.js";
+import {initStore,getStory,setStory,listStories,listTranscripts} from "./store.js";
 import {callXml,anonymizePhone,verifyTwilioSignature} from "./voice.js";
 import {generateDialogue} from "./dialogue.js";
 const cfg={port:Number(process.env.PORT||3000),base:process.env.PUBLIC_BASE_URL||"",auth:process.env.TWILIO_AUTH_TOKEN||"",hash:process.env.CALLER_HASH_SECRET||"",admin:process.env.ADMIN_TOKEN||"",};
@@ -21,6 +21,7 @@ const server=http.createServer(async(req,res)=>{try{
   return reply(res,200,callXml(cfg.base),"text/xml");
  }
  if(u.pathname==="/api/sessions"){if(!adminOK(req))return reply(res,401,{error:"Unauthorized"});return reply(res,200,{sessions:listStories(),active:active.size});}
+ if(u.pathname==="/api/transcripts"){if(!adminOK(req))return reply(res,401,{error:"Unauthorized"});return reply(res,200,{sessions:listTranscripts()});}
  if(u.pathname==="/"||u.pathname==="/app.js"){const name=u.pathname==="/"?"index.html":"app.js";return reply(res,200,await readFile(path.join(process.cwd(),"public",name),"utf8"),name==="index.html"?"text/html":"text/javascript");}
  return reply(res,404,{error:"Not found"});
  }catch(e){console.error(e);return reply(res,500,{error:"Internal server error"});}});
@@ -45,8 +46,16 @@ wss.on("connection",ws=>{
    session.id=anonymizePhone(phone,cfg.hash);session.callSid=m.callSid||session.id;session.story=getStory(session.id)||createStory(session.id);active.set(session.callSid,session.id);send(ws,recallGreeting(session.story));
   }else if(m.type==="prompt"&&m.last===true&&session.story){
    session.generation++;const generation=session.generation;session.controller?.abort();session.controller=new AbortController();
-   const {story,response}=advanceStory(session.story,m.voicePrompt);session.story=story;await setStory(session.id,story);
-   let line=response;try{line=await naturalize(m.voicePrompt,response,story,session.controller.signal);}catch(e){if(e.name==="AbortError")return;console.error("LLM fallback:",e.message);}
+   const {story,response}=advanceStory(session.story,m.voicePrompt);
+   let line=response;
+   try{line=await naturalize(m.voicePrompt,response,story,session.controller.signal);}
+   catch(e){if(session.controller.signal.aborted)return;console.error("LLM fallback:",e.message);}
+   if(generation!==session.generation||ws.readyState!==WebSocket.OPEN)return;
+   // Persist what Mara actually says, not the pre-AI scripted version.
+   if(story.history?.at(-1)?.role==="mara")story.history[story.history.length-1].text=line;
+   story.lastResponse=line;
+   session.story=story;
+   await setStory(session.id,story);
    if(generation===session.generation)send(ws,line);
   }else if(m.type==="interrupt"){session.generation++;session.controller?.abort();}
  }catch(e){console.error("WebSocket:",e);send(ws,"The signal is unstable. Please say that again.");}});

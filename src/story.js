@@ -51,7 +51,7 @@ function ending(next,key,choice,line){next.stage=STATES.RESOLVED;next.ending=key
 function ask(next,tag){const n=(next.repeat||0)+(next.lastIntent==="clarify"?1:0);const a=promptOptions[tag]||promptOptions.trust;const prompt=a[Math.min(n,a.length-1)];return prompt+(n>=2?" You can ask me questions first if you'd rather.":"");}
 export function advanceStory(story,utterance){
  const t=clean(utterance),next={...story,clues:[...(story.clues||[])],choices:[...(story.choices||[])],history:[...(story.history||[])],turns:(story.turns||0)+1,updatedAt:Date.now()};
- const respond=(line,intent="unknown",prompt=next.stage)=>{if(next.lastIntent===intent&&intent!=="choice")next.repeat=(next.repeat||0)+1;else next.repeat=0;next.lastIntent=intent;next.lastResponse=line;next.lastPrompt=prompt;next.history.push({role:"caller",text:String(utterance||"").slice(0,350)},{role:"mara",text:line});next.history=next.history.slice(-12);return {story:next,response:line,intent};};
+ const respond=(line,intent="unknown",prompt=next.stage)=>{if(next.lastIntent===intent&&intent!=="choice")next.repeat=(next.repeat||0)+1;else next.repeat=0;next.lastIntent=intent;next.lastResponse=line;next.lastPrompt=prompt;next.history.push({role:"caller",text:String(utterance||"").slice(0,350)},{role:"mara",text:line});next.history=next.history.slice(-60);if(next.stage===STATES.INTRO&&next.turns>=2&&["identity","doubt","empathy","time","chime","location","mission","advice"].includes(intent))next.stage=STATES.TRUST;return {story:next,response:line,intent};};
  if(!t)return respond("Sorry, the line crackled. Can you repeat that?","silence");
  if(is(t,"goodbye"))return respond("Of course. Thank you for answering. I'll be here if you call again.","goodbye");
  if(next.stage===STATES.RESOLVED){

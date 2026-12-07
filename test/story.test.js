@@ -24,3 +24,6 @@ test("phone anonymization",()=>assert.equal(anonymizePhone("+12025550123","secre
 test("ElevenLabs voice configured",()=>assert.match(callXml("https://example.com"),/ttsProvider="ElevenLabs"/));
 
 test("semantic turn detection enabled",()=>{const xml=callXml("https://example.com");assert.match(xml,/turnDetection="true"/);assert.match(xml,/speechTimeout="1100"/);});
+
+test("extended natural inquiry progresses beyond intro",()=>{const result=play("who are you","how do i know you're real");assert.equal(result.story.stage,STATES.TRUST);});
+test("seven question turns cannot remain indefinitely at introduction",()=>{const result=play("who are you","prove it","where are you","what time is it","what do you need","what is chime","what would you do");assert.notEqual(result.story.stage,STATES.INTRO);assert.equal(result.story.turns,7);});
