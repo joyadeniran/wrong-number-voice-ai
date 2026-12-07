@@ -6,7 +6,7 @@ const match=(s,patterns)=>patterns.some(p=>p.test(s));
 const rules={
  goodbye:[/\b(goodbye|bye|hang up|leave me alone|stop calling|not interested|end the call)\b/],
  identity:[/\b(who are you|what is your name|what's your name|i don't (even )?know you|i dont (even )?know you|who is this|why (are you )?calling me)\b/],
- doubt:[/\b(you('re| are) (not|lying)|not from the future|fake|don't believe|dont believe|can't believe|cant believe|prove it|proof|evidence|how can i trust|why should i trust|is this real|is this a prank|are you a robot)\b/],
+ doubt:[/\b(you('re| are) (not|lying)|not from the future|fake|don't believe|dont believe|can't believe|cant believe|prove it|proof|evidence|how can i trust|how do i know|why should i trust|is this real|is this a prank|are you a robot)\b/],
  empathy:[/\b(scared|afraid|terrified|worried|nervous|creepy|freaking out|this is crazy)\b/],
  time:[/\b(what (time|year|date)|when (is|does)|how (much|long).*time|what day|midnight|twenty forty six|2046)\b/],
  mission:[/\b(what (do you|should i|is happening|happened|is going on|do you need)|why (me|this number)|how can i help|what can i do|what's the plan|what is the problem)\b/],
