@@ -5,7 +5,8 @@ import {WebSocketServer,WebSocket} from "ws";
 import {advanceStory,createStory,recallGreeting} from "./story.js";
 import {initStore,getStory,setStory,listStories} from "./store.js";
 import {callXml,anonymizePhone,verifyTwilioSignature} from "./voice.js";
-const cfg={port:Number(process.env.PORT||3000),base:process.env.PUBLIC_BASE_URL||"",auth:process.env.TWILIO_AUTH_TOKEN||"",hash:process.env.CALLER_HASH_SECRET||"",admin:process.env.ADMIN_TOKEN||"",model:process.env.OPENAI_MODEL||"gpt-4.1-mini",key:process.env.OPENAI_API_KEY||""};
+import {generateDialogue} from "./dialogue.js";
+const cfg={port:Number(process.env.PORT||3000),base:process.env.PUBLIC_BASE_URL||"",auth:process.env.TWILIO_AUTH_TOKEN||"",hash:process.env.CALLER_HASH_SECRET||"",admin:process.env.ADMIN_TOKEN||"",};
 const active=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:32768});
 const reply=(res,status,body,type="application/json")=>{res.writeHead(status,{"content-type":type,"cache-control":"no-store"});res.end(typeof body==="string"?body:JSON.stringify(body));};
 async function readBody(req){let body="";for await(const chunk of req){body+=chunk;if(body.length>16384)throw Error("Body too large");}return body;}
@@ -24,32 +25,15 @@ const server=http.createServer(async(req,res)=>{try{
  return reply(res,404,{error:"Not found"});
  }catch(e){console.error(e);return reply(res,500,{error:"Internal server error"});}});
 async function naturalize(input,canonical,story,signal){
- if(!cfg.key)return canonical;
- const history=(story.history||[]).slice(-10,-2).map(turn=>({role:turn.role==="caller"?"user":"assistant",content:turn.text}));
- const instructions=[
-  "You are Mara, a grounded fictional voice character calling from 2046.",
-  "You are frightened, resourceful, observant and empathetic, never robotic.",
-  "Your response will be heard over a live telephone call. Use natural spoken English, one or two short sentences, at most 55 words.",
-  "Directly address the caller's latest question or emotion before continuing the story.",
-  "Keep the meaning and outcome of the CANONICAL_RESPONSE exactly. Do not change an irreversible decision, invent additional story events or claim to perform something that wasn't selected.",
-  "Do not quote the caller. Do not narrate stage directions, use markdown, or overexplain.",
-  "Never pretend this fictional scenario is a real emergency.",
-  "CURRENT_STAGE: "+story.stage,
-  "CANONICAL_RESPONSE: "+canonical
- ].join("\n");
- const timeout=AbortSignal.timeout(2800);
- const combined=AbortSignal.any([signal,timeout]);
- try{
-  const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+cfg.key,"Content-Type":"application/json"},signal:combined,body:JSON.stringify({model:cfg.model,temperature:0.55,max_tokens:110,messages:[{role:"system",content:instructions},...history,{role:"user",content:String(input||"").slice(0,500)}]})});
-  if(!res.ok)throw Error("LLM HTTP "+res.status);
-  const data=await res.json();
-  const line=data.choices?.[0]?.message?.content?.trim();
-  return line&&line.length<=500?line:canonical;
- }catch(err){
-  if(signal.aborted)throw err;
-  console.warn("Dialogue model fallback:",err.name||err.message);
-  return canonical;
- }
+ const result=await generateDialogue({
+   input,canonical,story,signal,
+   geminiKey:process.env.GEMINI_API_KEY,
+   groqKey:process.env.GROQ_API_KEY,
+   geminiModel:process.env.GEMINI_MODEL||"gemini-2.5-flash",
+   groqModel:process.env.GROQ_MODEL||"llama-3.3-70b-versatile"
+ });
+ console.info("Dialogue provider:",result.provider);
+ return result.text;
 }
 const send=(ws,text)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"text",token:text,last:true}));};
 wss.on("connection",ws=>{
