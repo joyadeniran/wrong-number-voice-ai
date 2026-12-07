@@ -23,10 +23,33 @@ const server=http.createServer(async(req,res)=>{try{
  if(u.pathname==="/"||u.pathname==="/app.js"){const name=u.pathname==="/"?"index.html":"app.js";return reply(res,200,await readFile(path.join(process.cwd(),"public",name),"utf8"),name==="index.html"?"text/html":"text/javascript");}
  return reply(res,404,{error:"Not found"});
  }catch(e){console.error(e);return reply(res,500,{error:"Internal server error"});}});
-async function naturalize(input,canonical,signal){
+async function naturalize(input,canonical,story,signal){
  if(!cfg.key)return canonical;
- const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+cfg.key,"Content-Type":"application/json"},signal,body:JSON.stringify({model:cfg.model,temperature:0.35,max_tokens:125,messages:[{role:"system",content:"You are Mara in a fictional phone mystery set in 2046. Be urgent and human. Use at most 65 words. Preserve all facts and decisions in CANONICAL. Do not invent new actions, choices or outcomes. No stage directions. CANONICAL: "+canonical},{role:"user",content:"The caller said: "+input+". Reply with the meaning of the canonical line."}]})});
- if(!res.ok)throw Error("LLM HTTP "+res.status);const data=await res.json();return data.choices?.[0]?.message?.content?.trim()||canonical;
+ const history=(story.history||[]).slice(-10,-2).map(turn=>({role:turn.role==="caller"?"user":"assistant",content:turn.text}));
+ const instructions=[
+  "You are Mara, a grounded fictional voice character calling from 2046.",
+  "You are frightened, resourceful, observant and empathetic, never robotic.",
+  "Your response will be heard over a live telephone call. Use natural spoken English, one or two short sentences, at most 55 words.",
+  "Directly address the caller's latest question or emotion before continuing the story.",
+  "Keep the meaning and outcome of the CANONICAL_RESPONSE exactly. Do not change an irreversible decision, invent additional story events or claim to perform something that wasn't selected.",
+  "Do not quote the caller. Do not narrate stage directions, use markdown, or overexplain.",
+  "Never pretend this fictional scenario is a real emergency.",
+  "CURRENT_STAGE: "+story.stage,
+  "CANONICAL_RESPONSE: "+canonical
+ ].join("\n");
+ const timeout=AbortSignal.timeout(2800);
+ const combined=AbortSignal.any([signal,timeout]);
+ try{
+  const res=await fetch("https://api.openai.com/v1/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+cfg.key,"Content-Type":"application/json"},signal:combined,body:JSON.stringify({model:cfg.model,temperature:0.55,max_tokens:110,messages:[{role:"system",content:instructions},...history,{role:"user",content:String(input||"").slice(0,500)}]})});
+  if(!res.ok)throw Error("LLM HTTP "+res.status);
+  const data=await res.json();
+  const line=data.choices?.[0]?.message?.content?.trim();
+  return line&&line.length<=500?line:canonical;
+ }catch(err){
+  if(signal.aborted)throw err;
+  console.warn("Dialogue model fallback:",err.name||err.message);
+  return canonical;
+ }
 }
 const send=(ws,text)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"text",token:text,last:true}));};
 wss.on("connection",ws=>{
@@ -39,7 +62,7 @@ wss.on("connection",ws=>{
   }else if(m.type==="prompt"&&m.last===true&&session.story){
    session.generation++;const generation=session.generation;session.controller?.abort();session.controller=new AbortController();
    const {story,response}=advanceStory(session.story,m.voicePrompt);session.story=story;await setStory(session.id,story);
-   let line=response;try{line=await naturalize(m.voicePrompt,response,session.controller.signal);}catch(e){if(e.name==="AbortError")return;console.error("LLM fallback:",e.message);}
+   let line=response;try{line=await naturalize(m.voicePrompt,response,story,session.controller.signal);}catch(e){if(e.name==="AbortError")return;console.error("LLM fallback:",e.message);}
    if(generation===session.generation)send(ws,line);
   }else if(m.type==="interrupt"){session.generation++;session.controller?.abort();}
  }catch(e){console.error("WebSocket:",e);send(ws,"The signal is unstable. Please say that again.");}});
