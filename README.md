@@ -53,3 +53,19 @@ MIT licensed. All story text is original.
 Navigate to `/simulator` on the deployed site. The simulator uses the **ADMIN_TOKEN** from the Render environment to authenticate (the value is entered in the browser, never committed to GitHub or kept in browser storage). After connecting, start a new test session and choose **Auto (Gemini → Groq → story)**, **Gemini only**, **Groq only**, or **Story engine only**. Enter simulated caller utterances in the text box, or run a built-in multi-turn scenario. Each turn shows its input, deterministic story response, actual model response, selected provider, intent, stage change and latency. Export the results as JSON for inspection. This is *text testing*, not a substitute for testing Twilio speech-to-text, ElevenLabs delivery or phone interruptions.
 
 The lab uses administrator-authenticated endpoints under `/api/simulator/`, and its sessions are **in-memory and isolated from real callers**. Sessions disappear on redeployment and server restart. Do not publish the admin token, and use a separate real phone call later for voice-specific validation.
+
+
+## Voice rehearsal studio (no phone call)
+
+Open **/voice-lab** on the deployed app. Authenticate with the existing Render `ADMIN_TOKEN` and click **Start voice conversation**. Grant browser microphone permission. The site records one utterance at a time, stops after a pause, transcribes with Groq Whisper Large v3 Turbo, sends the recognized words through the same Gemini-first/Groq-second dialogue and story logic, and **plays Mara aloud**. When automatic listening is enabled, the microphone resumes after Mara finishes speaking. You can interrupt a recording manually with **Finish speaking**, end a session, and inspect/export the transcript, provider, latency, intent and story stage. Audio recordings are processed for transcription but are not stored in the application's conversation history.
+
+The spoken voice order is:
+
+1. **ElevenLabs Sarah**, matching our Twilio Conversation Relay `ELEVENLABS_VOICE_ID`, when the Render service has a private `ELEVENLABS_API_KEY`. Voice synthesis uses ElevenLabs Flash v2.5.
+2. **Gemini Kore**, a working female voice using the existing `GEMINI_API_KEY` and Gemini TTS. No additional credential is required.
+3. **Groq Hannah**, if the Groq account has accepted the Orpheus TTS model terms.
+4. A browser system voice if all speech synthesis providers fail.
+
+This is a genuine audio input/output rehearsal, but it **does not simulate Twilio's exact STT, interruption behaviour, telephony jitter, or Conversation Relay TTS**. Those still require a later call-based test. The studio works best in recent Chrome or Edge browsers. Use headphones to avoid echo, and a secure HTTPS browser connection for microphone permission.
+
+Production credentials must remain in Render Environment only, never in browser source or GitHub. Simulator sessions are in-memory, independent of real calls and cleared on deployment or restart.
