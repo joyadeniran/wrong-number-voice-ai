@@ -46,3 +46,10 @@ The dashboard at `/` authenticates with `ADMIN_TOKEN`; caller phone numbers are 
 Deploy a persistent Node service with HTTPS/WSS, configure Twilio and your voice number, test real calls including interruptions and reconnects, move JSON storage to durable managed storage, review signature validation in your Twilio account, add retention rules and a public number to the landing page. Keep the test service running throughout judging. Do not represent local unit tests as real Twilio call verification.
 
 MIT licensed. All story text is original.
+
+
+## Browser Conversation Lab
+
+Navigate to `/simulator` on the deployed site. The simulator uses the **ADMIN_TOKEN** from the Render environment to authenticate (the value is entered in the browser, never committed to GitHub or kept in browser storage). After connecting, start a new test session and choose **Auto (Gemini → Groq → story)**, **Gemini only**, **Groq only**, or **Story engine only**. Enter simulated caller utterances in the text box, or run a built-in multi-turn scenario. Each turn shows its input, deterministic story response, actual model response, selected provider, intent, stage change and latency. Export the results as JSON for inspection. This is *text testing*, not a substitute for testing Twilio speech-to-text, ElevenLabs delivery or phone interruptions.
+
+The lab uses administrator-authenticated endpoints under `/api/simulator/`, and its sessions are **in-memory and isolated from real callers**. Sessions disappear on redeployment and server restart. Do not publish the admin token, and use a separate real phone call later for voice-specific validation.

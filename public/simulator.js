@@ -62,7 +62,22 @@ el("new").addEventListener("click",makeSession);
 el("send").addEventListener("click",()=>send(el("message").value));
 el("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send(el("message").value);}});
 el("mode").addEventListener("change",()=>{if(!busy&&session)status("Model change applies to the next turn. Start a new conversation for a clean comparison.");});
-document.querySelectorAll("[data-scenario]").forEach(btn=>btn.addEventListener("click",()=>{const lines=samples[btn.dataset.scenario]||[];if(!lines.length)return;el("message").value=lines[0];el("message").focus();status("Scenario: "+lines.join("  →  ")+"  Select and send each utterance to see its result.");}));
+document.querySelectorAll("[data-scenario]").forEach(btn=>btn.addEventListener("click",async()=>{
+ const lines=samples[btn.dataset.scenario]||[];
+ if(!connected||busy){status("Connect securely before running a scenario.",true);return;}
+ busy=true;controls();status("");
+ try{
+  const newData=await api("new","POST",{mode:el("mode").value});
+  session=newData.session;render();
+  for(let i=0;i<lines.length;i++){
+   el("progress").textContent="Running scenario: turn "+(i+1)+" of "+lines.length;
+   const result=await api("turn","POST",{id:session.id,utterance:lines[i],mode:el("mode").value});
+   session=result.session;render();
+  }
+  status("Scenario completed: "+lines.length+" turns. Review the exact replies and turn trace.");
+ }catch(error){status("Scenario stopped: "+error.message,true);}
+ finally{busy=false;controls();el("progress").textContent="Enter to send · Shift + Enter for a new line";}
+}));
 el("export").addEventListener("click",()=>{
  if(!session)return;
  const contents=JSON.stringify({app:"Wrong Number",kind:"isolated-simulator",exportedAt:new Date().toISOString(),session},null,2);
