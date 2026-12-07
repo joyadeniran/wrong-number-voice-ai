@@ -7,6 +7,7 @@ import {initStore,getStory,setStory,listStories,listTranscripts} from "./store.j
 import {callXml,anonymizePhone,verifyTwilioSignature} from "./voice.js";
 import {generateDialogue} from "./dialogue.js";
 import {createSimulator} from "./simulator.js";
+import {transcribeVoice,speakVoice} from "./audio.js";
 const simulator=createSimulator();
 const cfg={port:Number(process.env.PORT||3000),base:process.env.PUBLIC_BASE_URL||"",auth:process.env.TWILIO_AUTH_TOKEN||"",hash:process.env.CALLER_HASH_SECRET||"",admin:process.env.ADMIN_TOKEN||"",};
 const active=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:32768});
@@ -27,6 +28,20 @@ const server=http.createServer(async(req,res)=>{try{
 
  if(u.pathname.startsWith("/api/simulator/")){
   if(!adminOK(req))return reply(res,401,{error:"Unauthorized"});
+  if(u.pathname==="/api/simulator/audio/transcribe"&&req.method==="POST"){
+   const mime=req.headers["content-type"]||"";
+   let chunks=[],size=0;
+   for await(const chunk of req){size+=chunk.length;if(size>8*1024*1024)return reply(res,413,{error:"Recording too large (8 MB limit)"});chunks.push(chunk);}
+   const started=Date.now();
+   const transcript=await transcribeVoice({audio:Buffer.concat(chunks),mime,apiKey:process.env.GROQ_API_KEY});
+   return reply(res,200,{transcript,provider:"groq-whisper",latencyMs:Date.now()-started});
+  }
+  if(u.pathname==="/api/simulator/audio/speak"&&req.method==="POST"){
+   const params=JSON.parse(await readBody(req)||"{}"),started=Date.now();
+   const result=await speakVoice({text:params.text,elevenKey:process.env.ELEVENLABS_API_KEY,
+    groqKey:process.env.GROQ_API_KEY,voiceId:process.env.ELEVENLABS_VOICE_ID||"EXAVITQu4vr4xnSDxMaL"});
+   return reply(res,200,{...result,latencyMs:Date.now()-started});
+  }
   if(u.pathname==="/api/simulator/new"&&req.method==="POST"){
    const payload=JSON.parse(await readBody(req)||"{}");return reply(res,201,{session:simulator.newSession(payload)});
   }
