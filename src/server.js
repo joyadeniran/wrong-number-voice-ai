@@ -55,6 +55,10 @@ const server=http.createServer(async(req,res)=>{try{
   }
   return reply(res,404,{error:"Unknown simulator route"});
  }
+ if(u.pathname==="/voice-lab"||u.pathname==="/voice-lab.js"){
+  const name=u.pathname==="/voice-lab"?"voice-lab.html":"voice-lab.js";
+  return reply(res,200,await readFile(path.join(process.cwd(),"public",name),"utf8"),name.endsWith(".html")?"text/html":"text/javascript");
+ }
  if(u.pathname==="/simulator"||u.pathname==="/simulator.js"){
   const name=u.pathname==="/simulator"?"simulator.html":"simulator.js";
   return reply(res,200,await readFile(path.join(process.cwd(),"public",name),"utf8"),name.endsWith(".html")?"text/html":"text/javascript");
