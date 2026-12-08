@@ -8,15 +8,25 @@ import {callXml,anonymizePhone,verifyTwilioSignature} from "./voice.js";
 import {generateDialogue} from "./dialogue.js";
 import {createSimulator} from "./simulator.js";
 import {transcribeVoice,speakVoice} from "./audio.js";
+import {createOrcGateway} from "./orc-gateway.js";
 const simulator=createSimulator();
 const cfg={port:Number(process.env.PORT||3000),base:process.env.PUBLIC_BASE_URL||"",auth:process.env.TWILIO_AUTH_TOKEN||"",hash:process.env.CALLER_HASH_SECRET||"",admin:process.env.ADMIN_TOKEN||"",};
 const active=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:32768});
+const orc=createOrcGateway({base:cfg.base,auth:cfg.auth,enabled:process.env.ORC_PHONE_ENABLED==="true"});
+const orcWss=new WebSocketServer({noServer:true,maxPayload:32768});
+orcWss.on("connection",ws=>orc.bind(ws));
 const reply=(res,status,body,type="application/json")=>{res.writeHead(status,{"content-type":type,"cache-control":"no-store"});res.end(typeof body==="string"?body:JSON.stringify(body));};
 async function readBody(req){let body="";for await(const chunk of req){body+=chunk;if(body.length>16384)throw Error("Body too large");}return body;}
 const adminOK=req=>Boolean(cfg.admin)&&req.headers.authorization==="Bearer "+cfg.admin;
 const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,"http://localhost");
  if(u.pathname==="/health")return reply(res,200,{ok:true});
+ if(u.pathname==="/orc/health")return reply(res,orc.configured()?200:503,{ok:orc.configured()});
+ if((u.pathname==="/orc"||u.pathname==="/orc/verify")&&req.method==="POST"){
+  const body=Object.fromEntries(new URLSearchParams(await readBody(req)));
+  const result=await orc.handle(u.pathname,body,req.headers["x-twilio-signature"]);
+  return reply(res,result.status,result.xml,"text/xml");
+ }
  if(u.pathname==="/voice"&&req.method==="POST"){
   const body=Object.fromEntries(new URLSearchParams(await readBody(req)));
   if(!cfg.base||!cfg.auth)return reply(res,503,{error:"Twilio not configured"});
@@ -103,7 +113,12 @@ wss.on("connection",ws=>{
  ws.on("close",()=>{session.controller?.abort();if(session.callSid)active.delete(session.callSid);});
 });
 server.on("upgrade",(req,socket,head)=>{
- const u=new URL(req.url,"http://localhost");if(u.pathname!=="/relay"||!cfg.auth||!cfg.base){socket.destroy();return;}
+ const u=new URL(req.url,"http://localhost");
+ if(u.pathname==="/orc-relay"){
+  if(!orc.validUpgrade(req.headers["x-twilio-signature"])){socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");socket.destroy();return;}
+  orcWss.handleUpgrade(req,socket,head,ws=>orcWss.emit("connection",ws,req));return;
+ }
+ if(u.pathname!=="/relay"||!cfg.auth||!cfg.base){socket.destroy();return;}
  const expected=cfg.base.replace(/^https:/,"wss:").replace(/\/$/,"")+"/relay";
  if(!verifyTwilioSignature(expected,{},req.headers["x-twilio-signature"],cfg.auth)){socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");socket.destroy();return;}
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
