@@ -29,7 +29,7 @@ export function createOrcGateway({base,auth,enabled=false,number='+16206043286',
   const nonce=randomBytes(32).toString('hex');
   pending.set(nonce,{token,callSid:body.CallSid,expiresAt,pendingUntil:now()+45000});
   const wsUrl=root.replace(/^https:/,'wss:')+'/orc-relay';
-  return {status:200,xml:response('<Connect><ConversationRelay url="'+xmlEscape(wsUrl)+'" language="en-US" ttsProvider="ElevenLabs" voice="'+xmlEscape(voiceId)+'" interruptible="speech" interruptSensitivity="medium" reportInputDuringAgentSpeech="speech" turnDetection="true" turnMinSilence="350" speechTimeout="1100"><Parameter name="relayNonce" value="'+nonce+'"/></ConversationRelay></Connect><Hangup/>')};
+  return {status:200,xml:response('<Connect><ConversationRelay url="'+xmlEscape(wsUrl)+'" language="en-US" ttsProvider="ElevenLabs" voice="'+xmlEscape(voiceId)+'" interruptible="speech" interruptSensitivity="medium" reportInputDuringAgentSpeech="speech" turnDetection="true" turnMinSilence="350" speechTimeout="1100" dtmfDetection="true"><Parameter name="relayNonce" value="'+nonce+'"/></ConversationRelay></Connect><Hangup/>')};
  }
  function consume(callSid,nonce){
   clearExpired();
@@ -41,11 +41,11 @@ export function createOrcGateway({base,auth,enabled=false,number='+16206043286',
  }
  const validUpgrade=signature=>configured()&&verifyTwilioSignature(root.replace(/^https:/,'wss:')+'/orc-relay',{},signature,auth);
  function bind(ws){
-  let session=null,busy=false,closed=false,epoch=0,expiryTimer=null;
+  let session=null,busy=false,closed=false,epoch=0,expiryTimer=null,digits='',digitTimer=null;
   const send=text=>{if(ws.readyState===1)ws.send(JSON.stringify({type:'text',token:text,last:true}));};
   const setupTimer=setTimeout(()=>{if(!session)ws.close(1008,'Pairing required');},10000);
   setupTimer.unref?.();
-  const end=()=>{if(closed)return;closed=true;clearTimeout(setupTimer);clearTimeout(expiryTimer);epoch++;if(session)void crost('end',{callSid:session.callSid},session.token,5000).catch(()=>{});};
+  const end=()=>{if(closed)return;closed=true;clearTimeout(setupTimer);clearTimeout(expiryTimer);clearTimeout(digitTimer);epoch++;if(session)void crost('end',{callSid:session.callSid},session.token,5000).catch(()=>{});};
   ws.on('close',end);
   ws.on('message',async raw=>{
    try{
@@ -63,16 +63,32 @@ export function createOrcGateway({base,auth,enabled=false,number='+16206043286',
     }
     if(!session||closed){ws.close(1008,'Pairing required');return;}
     if(m.type==='interrupt'){epoch++;return;}
+    // Keypad: four digits confirm the action Orc just read back. * clears what was typed.
+    if(m.type==='dtmf'){
+     const d=String(m.digit||'');clearTimeout(digitTimer);
+     if(d==='*'||d==='#'){digits='';return;}
+     if(!/^[0-9]$/.test(d))return;
+     digits+=d;digitTimer=setTimeout(()=>{digits='';},10000);digitTimer.unref?.();
+     if(digits.length<4)return;
+     const code=digits;digits='';clearTimeout(digitTimer);
+     if(busy){send('One moment, I am still working on your last request.');return;}
+     await run('confirm',{callSid:session.callSid,digits:code},'Checking that code in Crost.');
+     return;
+    }
     if(m.type!=='prompt'||m.last!==true)return;
     if(busy)return;
     const message=typeof m.voicePrompt==='string'?m.voicePrompt.trim().slice(0,1800):'';
     if(!message)return;
+    await run('turn',{callSid:session.callSid,message},'I am checking that in Crost.');
+   }catch{if(!session)ws.close(1008,'Invalid message');else send('I could not understand that. Please try again.');}
+  });
+  async function run(action,body,fillerText){
     if(session.expiresAt<=now()){ws.close(1000,'Session expired');return;}
     busy=true;const turn=++epoch;
     let filler;
     try{
-     filler=setTimeout(()=>{if(!closed&&epoch===turn)send('I am checking that in Crost.');},2200);
-     const r=await crost('turn',{callSid:session.callSid,message},session.token,58000);
+     filler=setTimeout(()=>{if(!closed&&epoch===turn)send(fillerText);},2200);
+     const r=await crost(action,body,session.token,58000);
      if(closed||turn!==epoch)return;
      if(!r.ok){
       if(r.status===401){send('Your call session has ended. Please generate a new code and call again.');ws.close(1000,'Session ended');return;}
@@ -82,8 +98,7 @@ export function createOrcGateway({base,auth,enabled=false,number='+16206043286',
      send(reply||'Please check the conversation in Crost.');
     }catch{if(!closed&&turn===epoch)send('I could not confirm the result. Please check Crost before retrying.');}
     finally{clearTimeout(filler);busy=false;}
-   }catch{if(!session)ws.close(1008,'Invalid message');else send('I could not understand that. Please try again.');}
-  });
+  }
  }
  return {configured,handle,validUpgrade,consume,bind};
 }
